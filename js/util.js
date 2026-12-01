@@ -8,7 +8,7 @@ const GROUND = 468;
 const STEP = 1 / 60;
 const GRAVITY = 2600;
 const FREE = new Set(['idle', 'walk', 'crouch', 'block']);
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -48,7 +48,7 @@ function darken(hex, f) {
 const DIFFICULTIES = ['FACILE', 'NORMAL', 'DIFFICILE', 'INFERNAL'];
 
 const Settings = {
-  data: { difficulty: 1, music: true, sfx: true, voice: true, bossUnlocked: false, wins: 0 },
+  data: { difficulty: 1, music: true, sfx: true, voice: true, bossUnlocked: false, wins: 0, gfx3d: true },
   load() {
     try { Object.assign(this.data, JSON.parse(localStorage.getItem('mettwurst-combat') || '{}')); } catch (e) { /* ignore */ }
   },

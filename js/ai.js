@@ -31,7 +31,11 @@ class AI {
 
     if (g.phase === 'finisher') {
       this.finT++;
-      if (this.willFinish && this.finT > 70 && this.finT % 12 === 0) { o.down = true; o.special = true; }
+      if (this.finT === 1) this.finSurprise = Math.random() < 0.35;
+      if (this.willFinish && this.finT > 70 && this.finT % 12 === 0) {
+        o.down = true;
+        if (this.finSurprise) o.yogurt = true; else o.special = true;
+      }
       return o;
     }
     if (this.aaCool > 0) this.aaCool--;

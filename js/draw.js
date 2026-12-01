@@ -289,7 +289,8 @@ const ACCESSORIES = {
   },
 };
 
-function drawFace(ctx, c, x, y, expr, mouth) {
+// skipEyes : les yeux ouverts sont dessinés en 3D, on ne garde que sourcils et bouche
+function drawFace(ctx, c, x, y, expr, mouth, skipEyes) {
   ctx.save();
   ctx.translate(x, y);
   const boss = c.id === 'charbon';
@@ -318,7 +319,7 @@ function drawFace(ctx, c, x, y, expr, mouth) {
       ctx.stroke();
     }
   } else {
-    for (const e of ex) {
+    for (const e of (skipEyes ? [] : ex)) {
       if (boss) {
         ctx.save(); ctx.shadowColor = '#ff6d00'; ctx.shadowBlur = 10;
         ctx.fillStyle = '#ffb74d'; ctx.beginPath(); ctx.ellipse(e, 0, 7, 5, 0, 0, Math.PI * 2); ctx.fill();
@@ -476,6 +477,12 @@ function computePose(f) {
     case 'cast':
       P.armF = [16, -84]; P.armB = [0, -86]; P.expr = 'attack'; P.mouth = 1; P.bob = Math.sin(t * 0.5) * 2;
       break;
+    case 'fatal':
+      P.expr = 'hurt'; P.mouth = 1;
+      P.armF = [14 + Math.sin(t * 0.55) * 14, -74 + Math.cos(t * 0.5) * 16];
+      P.armB = [-8 - Math.sin(t * 0.5) * 12, -70 + Math.sin(t * 0.45) * 16];
+      P.bob = Math.sin(t * 0.7) * 2;
+      break;
     case 'dizzy':
       P.lean = Math.sin(t * 0.08) * 0.2; P.armF = [10, 30]; P.armB = [-6, 32]; P.expr = 'dizzy';
       break;
@@ -492,11 +499,18 @@ function drawShadow(ctx, f, scale = 1) {
   ctx.fill();
 }
 
-function drawFighter(ctx, f, scale = 1) {
-  const c = f.def, P = computePose(f), col = c.colors, m = f.move;
+// Dessin 2D d'origine (utilisé sans WebGL ou si la 3D est coupée dans les options)
+function drawFighter2D(ctx, f, scale = 1) {
+  const c = f.def, P = computePose(f), col = c.colors, m = f.move, ffx = f.fx || {};
+  if (ffx.hide) return;
   ctx.save();
-  ctx.translate(f.x, f.y);
+  ctx.translate(f.x + (ffx.dx || 0), f.y - (ffx.lift || 0));
   ctx.scale(scale * f.facing, scale);
+  const piv = ffx.pivot || 0;
+  ctx.translate(0, -piv);
+  if (ffx.lay) ctx.rotate(-ffx.lay);
+  if (ffx.s || ffx.sx || ffx.sy) ctx.scale((ffx.s || 1) * (ffx.sx || 1), (ffx.s || 1) * (ffx.sy || 1));
+  ctx.translate(0, piv);
   if (P.rot) {
     ctx.translate(0, -c.bodyW * 0.45 * Math.abs(Math.sin(P.rot)));
     ctx.rotate(P.rot);
@@ -504,6 +518,7 @@ function drawFighter(ctx, f, scale = 1) {
   ctx.translate(0, P.bob);
   let filt = '';
   if (f.flash > 0) filt = 'brightness(2.4)';
+  else if (ffx.tint) filt = `sepia(1) saturate(${1 + 4 * ffx.tint[3]})`;
   else if (f.charred > 0) filt = `brightness(${1 - 0.85 * f.charred}) saturate(${1 - 0.7 * f.charred})`;
   if (filt) ctx.filter = filt;
   const hip = P.hipY;
@@ -604,7 +619,7 @@ function drawYogurtBlob(ctx, r, t) {
   ctx.closePath();
 }
 
-function drawProjectile(ctx, p) {
+function drawProjectile2D(ctx, p) {
   ctx.save();
   ctx.translate(p.x, p.y);
   if (p.kind === 'yogurt') {

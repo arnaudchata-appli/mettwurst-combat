@@ -10,7 +10,8 @@ class Fight {
     this.ctrl = o.ai || [null, null];
     this.stage = o.stage;
     this.round = 0; this.frame = 0;
-    this.projectiles = []; this.particles = [];
+    this.projectiles = []; this.particles = []; this.props = [];
+    this.fatal = null; this.fatalShown = false;
     this.hitstop = 0; this.shake = 0; this.slow = 0; this.dim = 0;
     this.banner = null; this.combo = [null, null]; this.freeze = null;
     this.paused = false; this.done = false;
@@ -30,7 +31,7 @@ class Fight {
     this.phase = 'call'; this.pt = 0;
     this.roundWinner = null; this.finisherPending = false; this.dim = 0;
     const label = this.isFinalRound() ? 'ROUND FINAL' : 'ROUND ' + this.round;
-    this.showBanner(label, null, 80);
+    this.showBanner(label, choice(this.isFinalRound() ? PUNS.final : PUNS.round), 80);
     Sound.say(this.isFinalRound() ? 'Round final' : 'Round ' + this.round);
   }
 
@@ -58,7 +59,7 @@ class Fight {
     this.phase = 'ko'; this.pt = 0; this.slow = 50;
     this.projectiles.length = 0;
     Sound.play('ko'); Sound.say('K.O.');
-    this.showBanner('K.O. !', null, 110, true);
+    this.showBanner('K.O. !', choice(PUNS.ko), 110, true);
     if (dead.length === 2) this.roundWinner = null;
     else {
       this.roundWinner = this.f[1 - dead[0].side];
@@ -72,7 +73,7 @@ class Fight {
     const [a, b] = this.f;
     const ra = a.hp / a.maxHp, rb = b.hp / b.maxHp;
     this.roundWinner = Math.abs(ra - rb) < 0.001 ? null : (ra > rb ? a : b);
-    this.showBanner('TEMPS ÉCOULÉ !', null, 100, true);
+    this.showBanner('TEMPS ÉCOULÉ !', choice(PUNS.timeout), 100, true);
     Sound.say('Temps écoulé');
     Sound.play('gong');
   }
@@ -91,7 +92,7 @@ class Fight {
     });
     if (this.finisherPending && w) {
       this.phase = 'finisher'; this.pt = 0;
-      this.showBanner('GRILLE-LE !', '↓ + SPÉCIAL', 320, true);
+      this.showBanner('GRILLE-LE !', '↓ + SPÉCIAL  •  ↓ + YAOURT', 320, true);
       Sound.say('Grille-le !');
       return;
     }
@@ -111,21 +112,31 @@ class Fight {
     const wi = this.matchWinner();
     this.roundWinner = this.f[wi];
     this.result = { winner: wi, stats: this.stats };
-    if (!this.banner || this.banner.text !== 'BIEN CUIT !') {
+    if (!this.fatalShown) {
       this.showBanner(this.f[wi].def.name, 'REMPORTE LE COMBAT !', 170);
       Sound.say(this.f[wi].def.name.toLowerCase() + ' remporte le combat');
     }
   }
 
-  tryFinisher(f) {
+  // surprise = vrai pour ↓ + YAOURT (fatalité tirée au hasard), sinon la fatalité du personnage
+  tryFinisher(f, surprise) {
     if (this.phase !== 'finisher' || f !== this.roundWinner) return;
     this.phase = 'finisherAnim'; this.pt = 0;
     this.finisherPending = false;
     this.stats.grilled = true;
     f.state = 'cast'; f.vx = 0;
-    this.showBanner('GRILLADE FINALE !', null, 90, true);
+    const l = this.f[1 - f.side];
+    l.fx = {}; l.vx = 0;
+    this.fatal = FATALITIES[surprise ? choice(FATAL_SURPRISE) : (FATAL_SIGNATURE[f.def.id] || 'grill')];
+    this.fatal.start(this, f, l);
+    this.showBanner(surprise ? 'FATALITÉ SURPRISE !' : 'GRILLADE FINALE !', this.fatal.title, 90, true);
     Sound.play('super');
-    Sound.say('Grillade finale !');
+    Sound.say(surprise ? 'Fatalité surprise !' : 'Grillade finale !');
+  }
+
+  // bulle de bande dessinée qui s'envole
+  word(x, y, text, color = '#fff', size = 36) {
+    this.addP({ type: 'word', x: clamp(x, 120, ARENA_W - 120), y: Math.max(60, y), vx: 0, vy: -40, life: 70, size, text, color, rot: rand(-0.15, 0.15) });
   }
 
   finisherMissed() {
@@ -139,25 +150,17 @@ class Fight {
 
   updateFinisherAnim() {
     const w = this.roundWinner, l = this.f[1 - w.side];
-    const t = this.pt;
-    this.dim = Math.min(1, t / 20);
-    if (t > 30 && t < 160) {
-      for (let i = 0; i < 4; i++) {
-        this.addP({
-          type: 'flame', x: l.x + rand(-60, 60), y: GROUND + rand(-5, 10), vx: rand(-30, 30), vy: rand(-520, -260),
-          life: randi(24, 40), size: rand(18, 34), grow: -0.3,
-        });
-      }
-      if (t % 4 === 0) this.addP({ type: 'smoke', x: l.x + rand(-40, 40), y: GROUND - rand(60, 160), vx: rand(-20, 20), vy: rand(-80, -40), life: 70, size: rand(14, 24), grow: 0.6 });
-      l.charred = Math.min(1, (t - 30) / 90);
-      this.shake = Math.max(this.shake, 3);
-      if (t % 22 === 0) Sound.play('fire');
+    const t = this.pt, F = this.fatal;
+    this.dim = Math.min(0.8, t / 20);
+    F.step(this, t, w, l);
+    if (t === F.bannerAt) {
+      this.fatalShown = true;
+      this.showBanner(F.name, F.sub, F.dur - F.bannerAt + 20, true);
+      Sound.say(F.say);
     }
-    if (t === 160) { l.state = 'air'; l.vy = -200; l.vx = 0; l.y = GROUND - 1; Sound.play('ko'); }
-    if (t === 185) { this.showBanner('BIEN CUIT !', 'GRILLADE FINALE', 200, true); Sound.say('Bien cuit !'); }
-    if (t === 190) { w.state = 'win'; }
-    if (t > 200) this.dim = Math.max(0, 1 - (t - 200) / 20);
-    if (t >= 300) { this.matchEnd(); }
+    if (t === F.bannerAt + 5) { w.state = 'win'; }
+    if (t > F.bannerAt + 15) this.dim = Math.max(0, 0.8 - (t - F.bannerAt - 15) / 20);
+    if (t >= F.dur) { this.matchEnd(); }
   }
 
   // ------------------------------- Boucle ---------------------------------
@@ -295,6 +298,8 @@ class Fight {
     } else if (D.comboCount >= 2) this.combo[A.side] = { n: D.comboCount, t: 0 };
     this.burst(cx, cy, D.def.colors.body, 6 + Math.round(dmg / 8));
     this.sparks(cx, cy, '#fff8e1', 5 + Math.round(dmg / 15));
+    if (dmg >= 40) this.addP({ type: 'ring', x: cx, y: cy, size: 10, life: 14, color: dmg >= 70 ? '#ffcc80' : '#ffffff' });
+    if (dmg >= 55 && Math.random() < 0.5) this.word(cx, cy - 60, choice(PUNS.hit), choice(['#fff59d', '#ffffff', '#ffcc80', '#b3e5fc']), 26 + Math.min(18, dmg / 6));
     this.hitstop = dmg >= 80 ? 10 : dmg >= 50 ? 7 : 5;
     this.shake = Math.max(this.shake, Math.min(14, dmg * 0.12));
     Sound.play(dmg >= 80 || m.sfx === 'heavy' ? 'heavy' : m.sfx === 'kick' ? 'kick' : 'punch');
@@ -365,7 +370,10 @@ class Fight {
 
   // ---------------------------- Particules --------------------------------
   addP(p) {
-    if (this.particles.length < 600) { p.max = p.life; this.particles.push(p); }
+    if (this.particles.length < 600 || p.type === 'word' || p.type === 'twinkle' || p.type === 'stamp') {
+      p.max = p.life; p.vx = p.vx || 0; p.vy = p.vy || 0;
+      this.particles.push(p);
+    }
   }
   burst(x, y, color, n) {
     for (let i = 0; i < n; i++) {
@@ -432,7 +440,7 @@ class Fight {
       const a = p.life / p.max;
       if (p.type === 'smoke') {
         if (front) continue;
-        ctx.fillStyle = `rgba(90,80,75,${0.35 * a})`;
+        ctx.fillStyle = p.light ? `rgba(255,240,230,${0.5 * a})` : `rgba(90,80,75,${0.35 * a})`;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
       } else if (!front) continue;
       else if (p.type === 'drop') {
@@ -441,6 +449,42 @@ class Fight {
       } else if (p.type === 'spark') {
         ctx.strokeStyle = p.color; ctx.lineWidth = p.size; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); ctx.stroke();
+      } else if (p.type === 'ring') {
+        const age = p.max - p.life;
+        ctx.strokeStyle = p.color; ctx.globalAlpha = a; ctx.lineWidth = 2 + 6 * a;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size + age * 6, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else if (p.type === 'slash') {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang);
+        const k = 1 - a, L = p.size;
+        ctx.globalAlpha = a;
+        ctx.shadowColor = '#bbdefb'; ctx.shadowBlur = 16;
+        ctx.strokeStyle = '#ffffff'; ctx.lineCap = 'round'; ctx.lineWidth = 3 + 9 * a;
+        ctx.beginPath(); ctx.moveTo(-L / 2 + L * k * 0.3, 0); ctx.lineTo(L / 2, 0); ctx.stroke();
+        ctx.restore();
+      } else if (p.type === 'word') {
+        const age = p.max - p.life, s = 1 + Math.max(0, 0.7 - age * 0.09);
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(s, s);
+        ctx.globalAlpha = Math.min(1, a * 3);
+        UI.text(ctx, p.text, 0, 0, p.size, p.color, 'center', { sw: p.size * 0.2 });
+        ctx.restore();
+      } else if (p.type === 'stamp') {
+        const age = p.max - p.life, s = 1 + Math.max(0, 2.5 - age * 0.3);
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(-0.25); ctx.scale(s, s);
+        ctx.globalAlpha = Math.min(1, a * 4) * 0.92;
+        ctx.strokeStyle = '#d32f2f'; ctx.lineWidth = 6;
+        roundRectPath(ctx, -p.size * 2.3, -p.size * 0.75, p.size * 4.6, p.size * 1.5, 10); ctx.stroke();
+        UI.text(ctx, p.text, 0, 3, p.size, '#e53935', 'center', { stroke: false });
+        ctx.restore();
+      } else if (p.type === 'twinkle') {
+        const age = p.max - p.life, r = p.size * (0.75 + 0.35 * Math.sin(age * 0.35)) * Math.min(1, age / 8);
+        ctx.save(); ctx.globalAlpha = Math.min(1, a * 3);
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3);
+        g.addColorStop(0, 'rgba(255,255,220,0.9)'); g.addColorStop(1, 'rgba(255,255,200,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 3, 0, Math.PI * 2); ctx.fill();
+        ctx.translate(p.x, p.y); ctx.rotate(age * 0.05);
+        drawStar(ctx, 0, 0, r, '#fffde7');
+        ctx.restore();
       }
     }
     if (!front) return;
@@ -473,13 +517,17 @@ class Fight {
       ctx.fillStyle = `rgba(10,0,0,${0.6 * this.dim})`;
       ctx.fillRect(-V.ox - 20, -V.oy - 20, V.w + 40, V.h + 40);
     }
-    for (const f of this.f) drawShadow(ctx, f);
+    R3D.setMood(this.stage);
+    for (const f of this.f) if (!(f.fx && f.fx.hide)) drawShadow(ctx, f);
     this.drawParticles(ctx, false);
+    this.drawProps(ctx, 'back');
     const order = this.f[0].state === 'attack' ? [this.f[1], this.f[0]] : [this.f[0], this.f[1]];
     for (const f of order) drawFighter(ctx, f);
     for (const p of this.projectiles) drawProjectile(ctx, p);
+    this.drawProps(ctx, 'front');
     this.drawParticles(ctx, true);
     ctx.restore();
+    drawVignette(ctx, this.stage);
     ctx.restore();
 
     ctx.save();
@@ -487,6 +535,31 @@ class Fight {
     this.drawHUD(ctx);
     this.drawBanner(ctx);
     ctx.restore();
+  }
+
+  // accessoires des fatalités (pain, maillet, pot de yaourt...)
+  drawProps(ctx, layer) {
+    for (const pr of this.props) {
+      if ((pr.layer || 'front') !== layer) continue;
+      if (pr.kind === 'squiggle') {
+        // filet de sauce en zigzag
+        const n = 9, w = pr.w, k = clamp(pr.prog, 0, 1);
+        ctx.save();
+        ctx.strokeStyle = pr.color; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowOffsetY = 3;
+        ctx.beginPath();
+        const steps = Math.max(1, Math.floor(n * 8 * k));
+        for (let i = 0; i <= steps; i++) {
+          const u = i / (n * 8);
+          const x = pr.x - w / 2 + u * w, y = pr.y + Math.sin(u * n * Math.PI * 2 + (pr.phase || 0)) * 12;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+      drawProp(ctx, pr);
+    }
   }
 
   drawHUD(ctx) {
@@ -538,7 +611,11 @@ class Fight {
         const cx = i === 0 ? 150 : ARENA_W - 150;
         const s = 1 + Math.max(0, 0.4 - c.t * 0.05);
         if (c.label) UI.text(ctx, c.label, cx, 150, 24 * s, '#ffe082');
-        else UI.text(ctx, `${c.n} COUPS !`, cx, 150, 34 * s, '#ffd54f', 'center', { grad: true });
+        else {
+          UI.text(ctx, `${c.n} COUPS !`, cx, 150, 34 * s, '#ffd54f', 'center', { grad: true });
+          const grade = PUNS.combo[Math.min(c.n, PUNS.combo.length - 1)];
+          if (grade) UI.text(ctx, grade, cx, 184, 20 * s, '#ffccbc', 'center', { sw: 4 });
+        }
       }
     }
     // chrono
@@ -563,4 +640,15 @@ class Fight {
     if (b.sub) UI.text(ctx, b.sub, 0, size * 0.75, 30, '#fff3e0');
     ctx.restore();
   }
+}
+
+// Vignettage : assombrit doucement les bords de l'écran (ambiance « cinéma »)
+function drawVignette(ctx, stage) {
+  const w = View.w, h = View.h, r = Math.hypot(w, h) / 2;
+  const g = ctx.createRadialGradient(w / 2, h * 0.55, r * 0.45, w / 2, h * 0.55, r * 1.05);
+  const tint = stage && stage.inferno ? '40,4,0' : stage && stage.id === 'nuit' ? '2,4,20' : '20,6,12';
+  g.addColorStop(0, `rgba(${tint},0)`);
+  g.addColorStop(1, `rgba(${tint},0.55)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(-20, -20, w + 40, h + 40);
 }

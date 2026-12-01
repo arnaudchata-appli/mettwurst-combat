@@ -66,6 +66,7 @@ function menuBackground(c, stage = STAGES[0], dark = 0.35) {
   c.restore();
   c.fillStyle = `rgba(10,3,2,${dark})`;
   c.fillRect(0, 0, View.w, View.h);
+  R3D.setMood(stage);
 }
 
 function makeDummy(def, side, x, y) {
@@ -122,6 +123,10 @@ class TitleScene {
     this.menu.draw(c, this.t);
     c.globalAlpha = 0.6;
     UI.text(c, 'v' + VERSION + '  •  100 % grillé maison', View.w - 12, View.h - 14, 13, '#fff', 'right', { sw: 3 });
+    // slogan absurde qui change toutes les 4 secondes
+    const k = Math.floor(this.t / 240), fade = Math.min(1, (this.t % 240) / 20, (240 - (this.t % 240)) / 20);
+    c.globalAlpha = 0.85 * fade;
+    UI.text(c, PUNS.title[k % PUNS.title.length], 12, View.h - 14, 14, '#ffe0b2', 'left', { sw: 3 });
     c.globalAlpha = 1;
   }
 }
@@ -250,7 +255,8 @@ class SelectScene {
       f.x = cell.x + cell.w / 2; f.y = cell.y + cell.h - 6;
       const s = (cell.h * 0.9) / (d.legLen + d.bodyH + 40);
       c.translate(f.x, f.y); c.scale(s, s); c.translate(-f.x, -f.y);
-      drawFighter(c, f);
+      if (!sel) f.anim = 0; // immobile tant que la case n'est pas choisie
+      drawFighterCached(c, f, 'cell-' + d.id, sel ? 2 : 40 + i);
       c.restore();
       if (sel) UI.text(c, this.stepIdx === 0 ? 'J1' : this.mode === 'versus' ? 'J2' : 'CPU', cell.x + 16, cell.y + 14, 14, this.stepIdx === 0 ? '#ef5350' : '#42a5f5');
     });
@@ -382,6 +388,10 @@ class VSScene {
     UI.text(c, 'VS', 0, 0, 110, '#fff', 'center', { grad: true, sw: 14 });
     c.restore();
     if (this.sub) UI.text(c, this.sub, View.w / 2, View.h * 0.62, 24, '#ffe0b2');
+    if (!this.tip) this.tip = choice(PUNS.tips);
+    c.globalAlpha = Math.min(1, this.t / 30);
+    UI.wrap(c, this.tip, View.w / 2, View.h - 22, View.w * 0.8, 14, '#fff3e0');
+    c.globalAlpha = 1;
   }
 }
 
@@ -462,6 +472,12 @@ class ResultScene {
     if (this.sub) UI.text(c, this.sub, View.w / 2, 104, 24, '#ffe0b2');
     if (this.countdown) UI.text(c, String(this.countdown), View.w / 2, 150, 48, '#ff7043');
     if (this.info) drawScoreInfo(c, this.info, View.w * 0.17, View.h * 0.42);
+    // réplique (pleine de jeux de mots) du grilladin
+    if (this.quote === undefined) {
+      const pool = this.countdown ? this.def.loseQuotes : this.def.quotes;
+      this.quote = pool && pool.length ? choice(pool) : null;
+    }
+    if (this.quote) drawQuote(c, this.quote, View.w * 0.8, View.h * 0.4, Math.min(260, View.w * 0.3), this.t);
     this.menu.draw(c, this.t);
   }
 }
@@ -510,6 +526,31 @@ class EndingScene {
 
 // ================================ SCORES ===================================
 const fmtScore = (n) => String(Math.max(0, Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+// Bulle de dialogue (réplique de fin de combat)
+function drawQuote(c, text, x, y, w, t) {
+  const k = clamp((t - 10) / 14, 0, 1);
+  if (k <= 0) return;
+  c.save();
+  c.globalAlpha = k;
+  c.font = '600 16px "Segoe UI", Roboto, Arial, sans-serif';
+  const words = text.split(' ');
+  let lines = 1, line = '';
+  for (const wd of words) {
+    const tt = line ? line + ' ' + wd : wd;
+    if (c.measureText(tt).width > w - 28 && line) { lines++; line = wd; } else line = tt;
+  }
+  const h = lines * 21 + 22, top = y - h / 2;
+  c.translate(x, y); c.scale(0.8 + 0.2 * easeOutBack(k), 0.8 + 0.2 * easeOutBack(k)); c.translate(-x, -y);
+  roundRectPath(c, x - w / 2, top, w, h, 16);
+  c.fillStyle = 'rgba(255,248,235,0.96)'; c.fill();
+  c.lineWidth = 3; c.strokeStyle = '#3e1a0c'; c.stroke();
+  c.beginPath(); c.moveTo(x - w / 2 + 20, top + h - 2); c.lineTo(x - w / 2 - 14, top + h + 22); c.lineTo(x - w / 2 + 48, top + h - 2);
+  c.fillStyle = 'rgba(255,248,235,0.96)'; c.fill(); c.stroke();
+  c.fillRect(x - w / 2 + 22, top + h - 5, 24, 4);
+  UI.wrap(c, '« ' + text + ' »', x, top + 21, w - 28, 16, '#3e1a0c', 1.31);
+  c.restore();
+}
 
 // Panneau « points gagnés / score total » des écrans de résultat d'Arcade
 // info : { gained, total, detail: [] }
@@ -708,7 +749,7 @@ class OptionsScene {
   constructor() { this.t = 0; }
   layout() {
     const D = Settings.data, w = Math.min(460, View.w * 0.6), h = 50, x = View.w / 2 - w / 2;
-    const gap = Math.min(62, (View.h - 120) / 6);
+    const gap = Math.min(62, (View.h - 120) / 7);
     let y = 100;
     const mk = (label, action) => { const b = { x, y, w, h: Math.min(h, gap - 8), label, action, size: 24 }; y += gap; return b; };
     const refresh = () => { Settings.save(); Sound.apply(); this.layout(); };
@@ -718,6 +759,7 @@ class OptionsScene {
       mk('MUSIQUE : ' + (D.music ? 'OUI' : 'NON'), () => { D.music = !D.music; refresh(); }),
       mk('BRUITAGES : ' + (D.sfx ? 'OUI' : 'NON'), () => { D.sfx = !D.sfx; refresh(); }),
       mk('VOIX DU PRÉSENTATEUR : ' + (D.voice ? 'OUI' : 'NON'), () => { D.voice = !D.voice; refresh(); }),
+      mk('GRAPHISMES : ' + (D.gfx3d !== false ? '3D' : '2D (ÉCONOMIQUE)'), () => { D.gfx3d = D.gfx3d === false; refresh(); }),
       mk('PLEIN ÉCRAN', () => {
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else goFullscreen();
       }),
@@ -771,6 +813,7 @@ class HowToScene {
       ['Pleine : SPÉCIAL déclenche ton SUPER !'],
       ['FIN DU MATCH', 'h'],
       ['« GRILLE-LE ! » → ↓ + SPÉCIAL = GRILLADE FINALE'],
+      ['ou ↓ + YAOURT = FATALITÉ SURPRISE (hot-dog, moutarde…)'],
     ];
     const drawCol = (lines, x) => {
       let y = 90;

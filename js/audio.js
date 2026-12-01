@@ -103,6 +103,17 @@ const Sound = (() => {
       [110, 165, 220, 330].forEach((f) => tone(f, 1.5, { type: 'sine', gain: 0.2, attack: 0.01 }));
       noise(0.3, { freq: 400, gain: 0.2 });
     },
+    // fatalités
+    shrink() { tone(1200, 1.1, { type: 'triangle', to: 90, gain: 0.14, attack: 0.02 }); tone(1500, 1.1, { type: 'sine', to: 120, gain: 0.06 }); },
+    pop() { tone(500, 0.08, { type: 'sine', to: 1400, gain: 0.3 }); noise(0.05, { freq: 3000, gain: 0.15 }); },
+    ding() {
+      [1568, 2093, 2637].forEach((f, i) => tone(f, 1.2, { type: 'sine', gain: 0.12, attack: 0.005 }, sfxBus, now() + i * 0.07));
+    },
+    sneeze() {
+      noise(0.5, { freq: 900, to: 2500, gain: 0.08, q: 1, attack: 0.3 });
+      noise(0.35, { freq: 2200, to: 500, gain: 0.7, q: 0.8, attack: 0.01 }, sfxBus, now() + 0.5);
+      tone(300, 0.3, { type: 'sawtooth', to: 120, gain: 0.12, filter: 1500 }, sfxBus, now() + 0.5);
+    },
   };
 
   function play(name) {

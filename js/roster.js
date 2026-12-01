@@ -152,3 +152,80 @@ const ROSTER = [
 ROSTER.forEach((c) => { c.moves = buildMoves(c); });
 
 const rosterById = (id) => ROSTER.find((c) => c.id === id);
+
+// ---------------------------------------------------------------------------
+// Descriptions et répliques de fin de combat (jeux de mots garantis)
+// ---------------------------------------------------------------------------
+const BLURBS = {
+  mett: {
+    desc: "Saucisse crue au cœur d'acier. Il ne fait pas dans la dentelle, il fait dans l'oignon : ses rondelles font pleurer tout le monde.",
+    quotes: [
+      'Ich bin ein Grilladin !',
+      "Je suis cru, mais toi tu es cuit. C'est ça, la mett-aphysique.",
+      "Les oignons, ça fait pleurer. Moi aussi.",
+      "Tu voulais du sérieux ? Désolé, je suis haché menu dans ma tête.",
+    ],
+    loseQuotes: ["Je me suis fait avoir comme un bleu… de Bavière.", 'Nein ! Je suis tout retourné, comme une crêpe.'],
+  },
+  boeuf: {
+    desc: "Lent mais dévastateur. Il a du caractère, du persillé et un os à ronger avec chacun. Sa charge ne connaît pas l'arrêt.",
+    quotes: [
+      "Tu voulais du bœuf ? En voilà, et pas qu'un peu.",
+      "C'est pas de la vache… enfin si, un peu.",
+      "Je suis persillé de victoires.",
+      "Fallait pas me chercher des os.",
+    ],
+    loseQuotes: ["J'ai vu rouge… puis plus rien.", 'Je suis resté sur ma faim. Et sur le grill.'],
+  },
+  chipo: {
+    desc: "Petite, rapide, insaisissable. Ne la sous-estimez pas : elle est chipo-tante sur la victoire et tourne plus vite qu'une broche.",
+    quotes: [
+      "Petite mais chipo-tante !",
+      "Je tourne, je tourne… et toi, tu tournes de l'œil.",
+      'Trop fine pour toi.',
+      "La taille, ça compte pas. Sauf à l'apéro.",
+    ],
+    loseQuotes: ['J\'ai la tête qui tourne… comme d\'habitude.', 'Je me sens toute petite, là.'],
+  },
+  brochette: {
+    desc: "Longue portée grâce à sa pique en bois. Toujours bien accompagné, il ne vient jamais sans sa garniture. Pique-assiette assumé.",
+    quotes: [
+      "Je t'ai mis en pièces… et en piques.",
+      "Pique et pique et colégram, c'est moi qui gagne !",
+      'Je suis tout feu, tout flanc… de poivron.',
+      'Une victoire bien embrochée.',
+    ],
+    loseQuotes: ['Je suis complètement dé-piqué.', 'Ma tomate est tombée dans les pommes.'],
+  },
+  merguez: {
+    desc: "Pimentée à l'extrême. Elle a le sang chaud, la harissa facile et la moustache qui frise quand elle s'énerve.",
+    quotes: [
+      'Harissa la vista, baby.',
+      "Ça pique, hein ? C'est fait exprès.",
+      "J'ai le feu sacré, et la moustache qui va avec.",
+      'Trop épicé pour toi ? Bois un verre de lait.',
+    ],
+    loseQuotes: ["J'ai pris un coup de chaud.", "Même pas mal… bon, si, un peu, ça pique."],
+  },
+  pilon: {
+    desc: "Croustillant et explosif. C'est le seul poulet qui ne craint pas la poêle : il préfère te mettre en orbite.",
+    quotes: [
+      'Cot cot ? Non : K.O. K.O. !',
+      "J'ai la chair de poule… de victoire.",
+      "On m'appelle le poulet-ttéraire du ring.",
+      "Je ne suis pas une poule mouillée, je suis une poule grillée !",
+    ],
+    loseQuotes: ['Je me suis fait plumer.', 'Quand les poules auront des dents… je gagnerai.'],
+  },
+  charbon: {
+    desc: "Le maître du grill. Personne n'est jamais ressorti cru de son barbecue. Il a le cœur noir et la braise facile.",
+    quotes: [
+      'Je vous trouve tous un peu… crus.',
+      'Retourne en cuisine, petit.',
+      "J'ai du feu ? Non. JE SUIS le feu.",
+      'Encore un qui a pris le bouillon. Enfin, la braise.',
+    ],
+    loseQuotes: ['Je suis… éteint.', 'Mes cendres reviendront !'],
+  },
+};
+ROSTER.forEach((c) => Object.assign(c, BLURBS[c.id] || {}));

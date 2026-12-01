@@ -1,5 +1,5 @@
 // Service worker : met tout le jeu en cache pour jouer hors ligne
-const CACHE = 'mettwurst-combat-v1.5.0';
+const CACHE = 'mettwurst-combat-v1.6.0';
 const ASSETS = [
   './',
   'index.html',
@@ -10,9 +10,11 @@ const ASSETS = [
   'js/input.js',
   'js/roster.js',
   'js/draw.js',
+  'js/render3d.js',
   'js/stage.js',
   'js/fighter.js',
   'js/ai.js',
+  'js/fatal.js',
   'js/fight.js',
   'js/ui.js',
   'js/main.js',

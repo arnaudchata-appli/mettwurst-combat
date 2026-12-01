@@ -26,6 +26,7 @@ class Fighter {
     this.airAttackUsed = false; this.landLag = 0;
     this.yogurts = 3; this.sticky = 0;
     this.prev = {}; this.buf = {};
+    this.fx = null; // effets de rendu des fatalités (échelle, rotation, tranches...)
   }
 
   // vitesse réduite quand on est couvert de yaourt
@@ -141,7 +142,8 @@ class Fighter {
   handleFree(inp, opp, g) {
     const M = this.def.moves, fr = g.frame;
     if (g.phase === 'finisher') {
-      if (inp.down && this.pressed('special', fr)) { this.consume('special'); g.tryFinisher(this); return; }
+      if (inp.down && this.pressed('special', fr)) { this.consume('special'); g.tryFinisher(this, false); return; }
+      if (inp.down && this.pressed('yogurt', fr)) { this.consume('yogurt'); g.tryFinisher(this, true); return; }
     } else if (this.pressed('special', fr)) {
       if (this.meter >= 100) { this.consume('special'); this.startMove(M.super, g); return; }
       if (!(M.special.type === 'projectile' && g.hasProjectile(this))) { this.consume('special'); this.startMove(M.special, g); return; }

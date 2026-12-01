@@ -1,6 +1,6 @@
 # 🔥 Mettwurst Combat
 
-Jeu de combat en 2D sur le thème du barbecue. Six grilladins et un boss secret s'affrontent sur la grille, au-dessus des braises.
+Jeu de combat sur le thème du barbecue, avec des personnages en 3D. Six grilladins et un boss secret s'affrontent sur la grille, au-dessus des braises. Attention : peut contenir des traces de jeux de mots.
 
 **Jouer en ligne :** https://arnaudchata-appli.github.io/mettwurst-combat/
 
@@ -81,7 +81,23 @@ En 2 joueurs au clavier, J1 joue avec ZQSD + F G H T Y et J2 avec les flèches +
 - Enchaînements : Poing → Poing → Pied → Spécial.
 - **Pot de yaourt** : ton grilladin écrase un pot et projette du yaourt. Si l'adversaire est touché, il devient collant et ralentit pendant 5 secondes. Tu as 3 pots par round.
 - **Jauge de Braise** : elle se remplit en frappant et en encaissant. Une fois pleine, la touche Spécial lance le **SUPER**.
-- **Grillade finale** : quand l'annonceur crie « GRILLE-LE ! » à la fin du match, fais ↓ + Spécial.
+- **Grillade finale** : quand l'annonceur crie « GRILLE-LE ! » à la fin du match, fais ↓ + Spécial pour la fatalité de ton grilladin, ou ↓ + Yaourt pour une fatalité surprise.
+
+## Fatalités
+
+| Grilladin | Fatalité (↓ + Spécial) | Ce qui se passe |
+|---|---|---|
+| Mettwurst | **En rondelles !** | Tranchage bavarois : l'adversaire finit en rondelles sur la planche. |
+| Côte de Bœuf | **Haché menu !** | Un attendrisseur géant l'aplatit en steak, en trois coups. |
+| Chipolata | **À l'apéro !** | Il rétrécit en saucisse cocktail, puis se fait planter un cure-dent. |
+| Brochette | **Tourne-broche !** | Embroché et rôti au-dessus des flammes : « ça tourne mal pour toi ». |
+| Merguez | **Harissa-kiri !** | Il vire au rouge, gonfle… et explose. Trop pimenté pour ce monde. |
+| Pilon | **Mise en orbite !** | Un uppercut le transforme en étoile : « une étoile est cuite ». |
+| Maître Charbon | **Bien cuit !** | Carbonisé à cœur. |
+
+Fatalités surprises (↓ + Yaourt), tirées au hasard : **Casse-croûte !** (l'adversaire finit en hot-dog), **Moutardé !** (la moutarde lui monte au nez, jusqu'à l'éternuement fatal) et **Mis en pot !** (un pot de yaourt géant, date limite dépassée).
+
+Les combats sont aussi pleins de bruitages de BD (« BAM-BOUDIN ! », « PAN-CETTA ! »). L'annonceur commente chaque K.O., chaque combo est noté de « SAIGNANT » à « CHARBONNADE », et chaque grilladin a ses répliques de victoire.
 
 ## Installer sur Android (hors ligne)
 
@@ -94,6 +110,8 @@ Pour obtenir un vrai fichier **APK** ou publier sur le Play Store, donne l'URL d
 ## Technique
 
 - HTML5 Canvas et JavaScript, sans dépendances ni étape de compilation.
+- Les personnages, les projectiles et les accessoires des fatalités sont en **3D** : un petit moteur WebGL fait maison (`js/render3d.js`) construit les volumes, les éclaire selon l'arène et ajoute un contour façon dessin animé. Chaque personnage est rendu à part puis collé dans la scène 2D. Les règles du combat et les zones de frappe ne changent pas.
+- Sans WebGL, ou avec **Options → Graphismes : 2D** (utile sur un vieux téléphone), le jeu revient au dessin 2D.
 - Tous les graphismes sont dessinés par le code (aucune image, sauf l'icône) et les sons sont synthétisés avec WebAudio.
 - Une PWA : un `manifest.webmanifest` et un service worker (`sw.js`) pour jouer hors ligne.
 - Le jeu marche aussi en double-cliquant simplement sur `index.html`.
@@ -104,10 +122,12 @@ js/util.js      constantes, réglages sauvegardés
 js/audio.js     bruitages, musique et voix de l'annonceur
 js/input.js     clavier, tactile, manettes
 js/roster.js    les combattants et leurs coups
-js/draw.js      dessin des personnages
+js/draw.js      poses des personnages et dessin 2D (repli)
+js/render3d.js  moteur 3D WebGL : modèles, éclairage, accessoires
 js/stage.js     les arènes
 js/fighter.js   physique et états d'un combattant
 js/ai.js        intelligence artificielle
+js/fatal.js     les fatalités et la réserve de jeux de mots
 js/fight.js     déroulement d'un match
 js/ui.js        menus et manette tactile
 js/main.js      écrans et boucle principale
